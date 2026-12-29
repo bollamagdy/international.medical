@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>متجري</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--text:#1d1d1d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#222;--text:#eee;color-scheme:dark}}
+body{margin:0;padding:16px 16px 110px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.p{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.p img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.p div{flex:1}
+button{font-size:18px;border:0;border-radius:8px;padding:8px 14px;background:#1f7a4d;color:#fff}
+input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin-bottom:8px;border-radius:8px;border:1px solid #999;background:var(--card);color:var(--text)}
+footer{position:fixed;bottom:0;left:0;right:0;padding:12px;background:var(--card)}
+footer button{width:100%}
+</style>
+</head>
+<body>
+<h2>متجري</h2>
+<input id="name" placeholder="اسمك">
+<input id="addr" placeholder="العنوان">
+<div id="list">جاري التحميل…</div>
+<footer><button id="send">ابعت الطلب على واتساب</button></footer>
+<script>
+// ===== عدّل السطرين دول بس =====
+const PHONE = "201123137187";      // رقم الواتساب بكود البلد، مثال: 2010xxxxxxxx
+const SHEET_CSV = "";  // لينك Google Sheet المنشور بصيغة CSV
+// ===============================
+const demo = [["بيور","1150",""],["كومباكتو","1000",""]];
+let items = [];
+function parseCSV(t){
+  const rows=[[""]];let q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i],r=rows[rows.length-1];
+    if(c=='"'){ if(q&&t[i+1]=='"'){r[r.length-1]+='"';i++} else q=!q }
+    else if(c==','&&!q) r.push("");
+    else if(c=='\n'&&!q) rows.push([""]);
+    else if(c!='\r') r[r.length-1]+=c;
+  }
+  return rows;
+}
+function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
+function show(rows){
+  items=rows.filter(r=>r[0]).map(r=>({name:r[0],price:parseFloat(r[1])||0,img:r[2]||"",qty:0}));
+  list.textContent="";
+  items.forEach(p=>{
+    const card=el("section");card.className="p";
+    if(p.img.startsWith("https://")){const i=el("img");i.src=p.img;card.append(i)}
+    const info=el("div");info.append(el("b",p.name),el("br"),el("span",p.price+" جنيه"));
+    const minus=el("button","−"),n=el("span","0"),plus=el("button","+");
+    const set=d=>{p.qty=Math.max(0,p.qty+d);n.textContent=p.qty;total()};
+    minus.onclick=()=>set(-1);plus.onclick=()=>set(1);
+    card.append(info,minus,n,plus);list.append(card);
+  });
+}
+function sum(){return items.reduce((s,p)=>s+p.qty*p.price,0)}
+function total(){send.textContent="ابعت الطلب ("+sum()+" جنيه)"}
+send.onclick=()=>{
+  const chosen=items.filter(p=>p.qty);
+  const who=document.getElementById("name").value.trim(),where=addr.value.trim();
+  if(!PHONE) return alert("لسه رقم الواتساب متضافش");
+  if(!chosen.length||!who||!where) return alert("اختار منتج واكتب اسمك وعنوانك");
+  const msg="طلب جديد\nالاسم: "+who+"\nالعنوان: "+where+"\n"+chosen.map(p=>"- "+p.name+" × "+p.qty).join("\n")+"\nالإجمالي: "+sum()+" جنيه";
+  location.href="https://wa.me/"+PHONE+"?text="+encodeURIComponent(msg);
+};
+if(SHEET_CSV)
+  fetch(SHEET_CSV).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>show(parseCSV(t).slice(1))).catch(()=>list.textContent="تعذر تحميل المنتجات");
+else show(demo);
+</script>
+</body>
+</html>
